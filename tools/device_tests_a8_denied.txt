@@ -1,0 +1,7 @@
+# The tests for Android 8.0 without the storage permission, see device_tests.sh. Videos stay in the folder videos, and go into the
+# gallery as soon as the player has given the permission.
+permissions denied
+kept   | | gallery:kept | --seconds 6 --sync 5
+! shell pm grant com.capablecreations.gdrtest android.permission.READ_EXTERNAL_STORAGE
+! shell pm grant com.capablecreations.gdrtest android.permission.WRITE_EXTERNAL_STORAGE
++again | | gallery:again | --seconds 6 --sync 5

@@ -1,0 +1,142 @@
+# The tests for Android 11 and later, see device_tests.sh. The steps of a plan are explained in testapp/native/plan.hpp.
+# The build for real phones runs on an image that can translate ARM, when `getprop ro.product.cpu.abilist` names arm64-v8a:
+# testapp/build.sh <folder> arm64-v8a, then TEST_APP=<folder>/gdr-test.apk device_tests.sh <serial> <this list> '^(basic|split|home)$'
+# The Android services alone:
+encoders | | encoders:name=c2.android.avc.encoder:yes=1280x720x60:yes=1920x1080x30:no=1920x1080x60 | none
+context  | | context | none
+threads  | | threads | none
+move     | | gallery:move | --seconds 6 --sync 5
+copy     | | gallery:copy | --seconds 6 --sync 5
+twice    | | gallery:twice | --seconds 6 --sync 5
+# The two encoders. When the PC is too busy, fewer than about 25 pictures a second come through, and `sync`, `pace` or `frame rate`
+# fails: repeat it then. At 40 or more a second it is a real fault.
+encode     | | encode | --seconds 10 --keys 2 --most-empty 0.8
+copyencode | | copyencode | --seconds 10 --keys 2 --most-empty 0.8
+profile    | | profile | none
+beeps      | | beeps | none
+# Recordings. Picture and sound come out of the finished video again. The emulator's encoder is software and shares this PC with
+# whatever else runs: on a quiet one it leaves out no picture, beside other builds up to half of them, and it counts its key frames in
+# pictures. So all recordings here may miss 0.6 of the places and have key frames up to 2 s apart, whatever the test is about.
+# The mod makes its recorder when the game has loaded, long before anybody can press REC, and these plans do it with their first step.
+# So they play for a second before they record. Only fps30 records at once, to see that this works too.
+basic  | | wait:1,start,wait:10,stop,saved:1 | --size 960x540 --seconds 10 --sync 25 --keys 2 --most-empty 0.6
+fps30  | | start:fps=30,wait:6,stop,saved:1 | --size 960x540 --fps 30 --seconds 6 --sync 40 --keys 2 --most-empty 0.6
+# Keep my best runs: an attempt that counts, one that does not, and one more. Then two that follow one another at once.
+split  | | wait:1,level,wait:3,best:50,reset,wait:3,reset,wait:3,best:60,leave,saved:2 | --size 960x540 --seconds 3 --sync 25 --keys 2 --most-empty 0.6
+join   | | wait:1,level,wait:3,best:50,reset,wait:3,best:60,leave,saved:2 | --size 960x540 --seconds 3 --sync 25 --keys 2 --most-empty 0.6
+# The second recording begins while the first one is still ending.
+again  | | wait:1,start,wait:3,stop,start,wait:3,stop,saved:2 | --size 960x540 --seconds 3 --sync 25 --keys 2 --most-empty 0.6
+# What the app plays by itself:
+plays    | | wait:0.5,slow:20,busy,wait:1,stall:300,mute:300,resize:800x540,newcontext,shade,fill:1000,unfill,home,wait:1 | none
++plays2  | | wait:1 | none
+# Android may make the activity anew at any time, here because of another font weight. The app then goes on, and no plan runs twice.
+! shell settings put secure font_weight_adjustment 300
++remade  | | wait:1,home,wait:1 | none
+! shell settings put secure font_weight_adjustment 0
+killed   | | wait:1,home,wait:0.5,dies | none
+leaves   | | wait:1,exits | none
+# The app leaves the screen. A recording by hand is over then and saved while the app is away, and the next one works. An attempt goes
+# on in a second part, and both parts are saved when it counts.
+home       | | start,wait:4,home,saved:1 | --size 960x540 --seconds 4 --slack 0.5 --sync 25 --keys 2 --most-empty 0.6
++homeagain | | start,wait:3,stop,saved:1 | --size 960x540 --seconds 3 --sync 25 --keys 2 --most-empty 0.6
+parts      | | level,wait:4,home | none
++parts2    | | wait:4,complete,leave,saved:2 | --size 960x540 --seconds 4 --slack 1 --sync 25 --keys 2 --most-empty 0.6
+# The app is killed in the middle, right after stop, and two seconds after it has left the screen right after stop. The next start saves
+# what is there, and at most 2 s are missing, and of the sound half a second more. In the third case the video may be in the gallery before.
+dies       | | start,wait:5.3,dies | none
+recovered  | | saved:1 | --size 960x540 --seconds 4.4 --slack 1.1 --sync 25 --cut-off --keys 2 --most-empty 0.6 | recorder: recovered 1
+stopdies   | | start,wait:5,stop,dies | none
+recovered2 | | saved:1 | --size 960x540 --seconds 4.1 --slack 1.1 --sync 25 --cut-off --keys 2 --most-empty 0.6 | recorder: recovered 1
+stophome   | | start,wait:4,stop,home,wait:2,dies | soon --size 960x540 --seconds 4 --slack 0.5 --sync 25 --keys 2 --most-empty 0.6
+recovered3 | | saved:rest,wait:2 | --size 960x540 --seconds 4 --slack 0.5 --sync 25 --keys 2 --most-empty 0.6
+# Stop before the first picture: nothing is saved and nobody is told, and the next recording works. The first time the phone is still
+# being asked for its encoders, the second time the encoder of the recording before is still at work. The third time nothing is in the
+# way, and the step fails unless the log shows that the encoder was being opened when the stop came.
+stopearly  | | start:nowait,wait:0.001,stopearly,start,wait:3,stop,start:nowait,wait:0.001,stopearly,saved:1,wait:2,start:nowait,stopearly:opening,start,wait:3,stop,saved:1 | --size 960x540 --seconds 3 --sync 25 --keys 2 --most-empty 0.6
+# The game stands still for a moment, and for longer than an encoder may be silent, as while a large level loads: the video keeps real
+# time with the last picture. Then the same, but killed 5 s after the game stopped: `dies` comes without a picture after `stall`, so for
+# the recorder the game still stands.
+stall      | | start,wait:2,stall:500,wait:2,stop,saved:1 | --size 960x540 --seconds 4.5 --sync 25 --keys 2 --most-empty 0.6
+freeze     | | start,wait:2,stall:8000,wait:2,stop,saved:1 | --size 960x540 --seconds 12 --sync 25 --hold 9 --keys 2 --most-empty 0.6
+freezedies | | start,wait:2,stall:5000,dies | none
+recovered4 | | saved:1 | --size 960x540 --seconds 6.1 --slack 1.1 --sync 25 --cut-off --hold 6 --keys 2 --most-empty 0.6 | recorder: recovered 1
+# The window loses the focus without a pause, and the game says that it is back in the middle of the recording: one unbroken video.
+shade      | | start,wait:3,shade,wait:3,stop,saved:1 | --size 960x540 --seconds measured --sync 25 --keys 2 --most-empty 0.6
+# The game's picture gets another size: the video goes on with black bars, and the next one has the new size. Then on the other path.
+resize     | | start,wait:3,resize:800x540,wait:3,stop,saved:1 | --size 960x540 --seconds measured --sync 25 --keys 2 --most-empty 0.6 --resized measured:800x540
++resized   | | start,wait:3,stop,saved:1 | --size 800x540 --seconds 3 --sync 25 --keys 2 --most-empty 0.6
+sizecopy   | --es switches copypath | start,wait:3,resize:800x540,wait:3,stop,saved:1 | --size 960x540 --seconds measured --sync 25 --keys 2 --most-empty 0.6 --resized measured:800x540 | , by copy
+# The system takes the OpenGL context away, and makes the whole activity anew in the same process: the recording ends once with a saved
+# video, and the next one works.
+newcontext | | start,wait:3,newcontext,saved:1,start,wait:3,stop,saved:1 | --size 960x540 --seconds measured --sync 25 --keys 2 --most-empty 0.6
+remake     | | start,wait:3,newactivity,saved:1,start,wait:3,stop,saved:1 | --size 960x540 --seconds measured --sync 25 --keys 2 --most-empty 0.6
+# The path for OpenGL ES 2 and for a multisampled window, and videos that are copied into the gallery.
+quad       | --es switches copypath | start,wait:5,stop,saved:1 | --size 960x540 --seconds 5 --sync 25 --keys 2 --most-empty 0.6 | , by copy
+samples    | --ei samples 4 | start,wait:5,stop,saved:1 | --size 960x540 --seconds 5 --sync 25 --keys 2 --most-empty 0.6 | 4 samples; , by copy
+copysave   | --es switches copysave | start,wait:3,stop,saved:1 | --size 960x540 --seconds 3 --sync 25 --keys 2 --most-empty 0.6 | way=copied
+# A game at 40 pictures a second, an encoder thread that naps for 22 ms after every picture, a mixer that gives nothing for a while, one
+# with 24000 Hz, one with 5.1 sound, of which only the middle is heard, and larger pictures that are hard to encode. With the naps
+# some pictures have to be missing, and a copy takes far less than a nap on average: the game does not wait. (The longest frame() would
+# not tell, because a busy PC can hold up a single one.) mute fails unless the mixer has counted the blocks that it held back, because
+# nobody can hear them missing between two beeps.
+slow       | | slow:40,start,wait:5,stop,saved:1 | --size 960x540 --seconds 5 --sync 30 --keys 2 --most-empty 0.6
+nap        | --es switches nap=22 | start,wait:5,stop,saved:1 | --size 960x540 --seconds 5 --sync 25 --keys 2 --most-empty 0.6 --least-empty 0.05 | copy on the game's thread: < 5
+mute       | | start,wait:2,mute:700,wait:3,stop,saved:1 | --size 960x540 --seconds 5 --sync 25 --keys 2 --most-empty 0.6
+rate24     | | start:rate=24000,wait:5,stop,saved:1 | --size 960x540 --seconds 5 --sync 25 --keys 2 --most-empty 0.6
+six        | | start:channels=6,wait:5,stop,saved:1 | --size 960x540 --seconds 5 --sync 25 --volume 0.354 --keys 2 --most-empty 0.6
+full       | --ei width 0 --ei height 0 | wait:1,start:height=720,wait:5,stop,saved:1 | --size any --seconds 5 --sync 25 --keys 2 --most-empty 0.6
+load       | --ei width 1280 --ei height 720 | busy,start,wait:10,stop,saved:1 | --size 1280x720 --seconds 10 --sync 25 --busy --keys 2 --most-empty 0.6
+# The encoder never says that it is done: the video is saved after 3 s, and the next recording works.
+neverends  | --es switches neverends | start,wait:4,stop,saved:1,start,wait:4,stop,saved:1 | --size 960x540 --seconds 4 --slack 0.5 --sync 25 --keys 2 --most-empty 0.6 | the video encoder did not say that it is done; maybe a second one is opened beside it
+# The repair of a leftover brings the game down at two starts. The third one saves the video as it is.
+left       | | start,wait:5.3,dies | none
+abort1     | --es switches abort | aborts | none
+abort2     | --es switches abort | aborts | none
+asitis     | --es switches abort | saved:1 | --size 960x540 --seconds 4.4 --slack 1.1 --sync 25 --cut-off --unfinished --keys 2 --most-empty 0.6 | recorder: recovered 1
+# The process with the software codecs, for which adb has to be root. It sleeps for a second: every beep after it is in its place. It
+# sleeps for longer than an encoder may be silent, and it is killed: one saved video, one message, and the next recording works. The 10 s
+# are the 5 s after which a hanging encoder is given up, the 3 s that the file waits for its end, and some more: a codec that wakes
+# before that brings the rest of the pictures after all, and the video is longer. The sound that was inside the codec is gone, as after a
+# crash.
+nosound    | | start,wait:3,codecsleeps:1000,wait:4,stop,saved:1 | --size 960x540 --seconds measured --sync 25 --keys 2 --most-empty 0.6
+codecstuck | | start,wait:4,codecsleeps:10000,told:ended=encoderFailed,saved:1 | --size 960x540 --seconds 4.5 --slack 1 --sync 25 --cut-off --keys 2 --most-empty 0.6 | recording: it ends by itself; maybe files: the recording has to end; maybe recording: the end of the pictures; maybe recording: it goes on without sound; maybe recording: the end of the sound; maybe encoder did not say that it is done
++codecwoke | | start,wait:3,stop,saved:1 | --size 960x540 --seconds 3 --sync 25 --keys 2 --most-empty 0.6
+codecdies  | | start,wait:4,codecdies,told:ended=encoderFailed,saved:1 | --size 960x540 --seconds 4.5 --slack 1 --sync 25 --cut-off --keys 2 --most-empty 0.6 | recording: it ends by itself; maybe recording: the end of the pictures; maybe recording: it goes on without sound; maybe recording: the end of the sound
++codecback | | start,wait:3,stop,saved:1 | --size 960x540 --seconds 3 --sync 25 --keys 2 --most-empty 0.6
+# At least 40 starts, stops and attempts in quick succession. Exactly the right videos come, nothing is left in the folder for unfinished
+# files, memory and threads are as after the two normal recordings before it, and the next one works. Some of the storm's videos are over
+# in an instant, so only they may be brief: the normal ones have lines of their own, which say how long they are.
+before1    | | start,wait:2,stop,level,wait:2,best:50,leave,saved:2,wait:3,memory:before | --size 960x540 --seconds 2 --sync 25 --keys 2 --most-empty 0.6
++storm1    | | storm:1,wait:3,memory:after:since=before:mib=16:threads=4 | --size 960x540 --sync 25 --brief --keys 2 --most-empty 0.6
++after1    | | start,wait:3,stop,saved:1 | --size 960x540 --seconds 3 --sync 25 --keys 2 --most-empty 0.6
+before2    | | start,wait:2,stop,level,wait:2,best:50,leave,saved:2,wait:3,memory:before | --size 960x540 --seconds 2 --sync 25 --keys 2 --most-empty 0.6
++storm2    | | storm:2,wait:3,memory:after:since=before:mib=16:threads=4 | --size 960x540 --sync 25 --brief --keys 2 --most-empty 0.6
++after2    | | start,wait:3,stop,saved:1 | --size 960x540 --seconds 3 --sync 25 --keys 2 --most-empty 0.6
+before3    | | start,wait:2,stop,level,wait:2,best:50,leave,saved:2,wait:3,memory:before | --size 960x540 --seconds 2 --sync 25 --keys 2 --most-empty 0.6
++storm3    | | storm:3,wait:3,memory:after:since=before:mib=16:threads=4 | --size 960x540 --sync 25 --brief --keys 2 --most-empty 0.6
++after3    | | start,wait:3,stop,saved:1 | --size 960x540 --seconds 3 --sync 25 --keys 2 --most-empty 0.6
+# Keep my best runs. 200 deaths one after the other, each 0.6 s after its attempt began, and every 20th is a new best: these 10 are saved
+# and nothing else. Nothing piles up: at most 8 MiB wait for the disk, nothing is left in the folder for unfinished files, memory and
+# threads are as before, and the encoder was opened once for all of them. No video begins more than 100 ms after its attempt: for
+# that the picture is small, because a new file needs a key frame, and that comes late when the emulator's encoder is behind. The videos
+# are as short as those of a storm, so the tests before and after it are the same.
+before4    | --ei width 640 --ei height 360 | start,wait:2,stop,level,wait:2,best:50,leave,saved:2,wait:3,memory:before | --size 640x360 --seconds 2 --sync 25 --keys 2 --most-empty 0.6
++many      | | deaths:200,saved:10,begun:100,opened:1,unfinished:0,wait:3,memory:after:since=before:mib=16:threads=4 | --size 640x360 --sync 25 --brief --keys 2 --most-empty 0.6 | files: all done, at most < 8388609
++after4    | | start,wait:3,stop,saved:1 | --size 640x360 --seconds 3 --sync 25 --keys 2 --most-empty 0.6
+# A press on REC in the middle of an attempt that has counted already: that one is saved, the recording by hand goes on with its encoder,
+# and Keep my best runs goes on with the next attempt.
+byhand     | | wait:1,level,wait:3,best:50,start,wait:3,stop,reset,wait:3,best:60,leave,opened:2,saved:3 | --size 960x540 --seconds 3 --sync 25 --keys 2 --most-empty 0.6
+# The app is killed when an attempt has counted and the next one has just begun: the next start saves the one that counted and nothing
+# else. Of an attempt that never counted nothing is left, and nobody hears of it.
+bestdies   | | level,wait:5,best:50,wait:0.5,reset,wait:0.1,dies | none
+recovered7 | | saved:1,wait:2,unfinished:0 | --size 960x540 --seconds 4.1 --slack 1.1 --sync 25 --cut-off --keys 2 --most-empty 0.6 | recorder: recovered 1
+lowdies    | | level,wait:3,unfinished:2,dies | none
+lowgone    | | unfinished:0,wait:2,saved:0 | none
+# Practice mode in the middle of an attempt: that one is gone, and the encoder is closed until the next one that can count.
+rests      | | wait:1,level,wait:3,best:50,reset,wait:1,practice:on,wait:1,unfinished:0,practice:off,reset,wait:3,best:60,leave,opened:2,saved:2 | --size 960x540 --seconds 3 --sync 25 --keys 2 --most-empty 0.6
+# The disk gets as full as it may: the recording stops by itself, says why, and is saved.
+space      | | busy,start,wait:3,fill:470,wait:3,told:ended=spaceRanOut,saved:1,unfill | --size 960x540 --seconds measured --slack 1 --sync 25 --busy --keys 2 --most-empty 0.6 | bytes are free
+# The disk gets completely full. Finishing the video needs a little room, so it may only be saved at the next start. Its last sound may
+# not fit any more.
+diskfull   | | busy,start,wait:3,fill:0,wait:3,told:ended=spaceRanOut:maybe=kept=noSpace,unfill,dies | soon --size 960x540 --seconds 3.5 --slack 1.5 --sync 25 --cut-off --busy --keys 2 --most-empty 0.6 | recording: it ends by itself; maybe files: ; maybe saving: ; maybe recording: the end of the pictures
+recovered5 | | saved:rest,wait:2 | --size 960x540 --seconds 3.5 --slack 1.5 --sync 25 --cut-off --busy --keys 2 --most-empty 0.6
