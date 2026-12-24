@@ -1,0 +1,94 @@
+{
+	"geode": "6.1.0",
+	"gd": {
+		"android": "2.2091"
+	},
+	"id": "capablecreations.gd-record-able",
+	"name": "GD Record-able",
+	"version": "v0.0.1",
+	"developer": "Capable creations group",
+	"description": "Records the game's picture and sound to a video, right inside the game.",
+	"tags": ["universal", "utility", "offline"],
+	"resources": {
+		"spritesheets": {
+			"RecordSheet": ["resources/*.png"]
+		}
+	},
+	"settings": {
+		"video-title": {
+			"type": "title",
+			"name": "Video"
+		},
+		"quality": {
+			"type": "string",
+			"name": "Quality",
+			"description": "How good the video looks. Better quality makes bigger files. At 1080p and 60 FPS, Balanced takes about 100 to 130 MB a minute. A change counts from the next recording.",
+			"default": "Balanced",
+			"one-of": ["High", "Balanced", "Performance"]
+		},
+		"resolution": {
+			"type": "string",
+			"name": "Resolution",
+			"description": "The height of the video. The video is never bigger than the game's own picture. A change counts from the next recording.",
+			"default": "1080p",
+			"one-of": ["1080p", "720p"]
+		},
+		"frame-rate": {
+			"type": "string",
+			"name": "Frame rate",
+			"description": "How many pictures a second the video has. The game keeps its own speed. A change counts from the next recording.",
+			"default": "60 FPS",
+			"one-of": ["60 FPS", "30 FPS"]
+		},
+		"keep-best-runs": {
+			"type": "bool",
+			"name": "Keep my best runs",
+			"description": "Records every attempt by itself. It keeps an attempt only when it is a new best or when you finish the level, and deletes all other attempts. Practice mode, start positions and Ignore Damage never count. A recording that you start yourself comes first. This uses more battery, because it records whenever you play a level.",
+			"default": false
+		},
+		"screen-title": {
+			"type": "title",
+			"name": "On the screen"
+		},
+		"show-badge": {
+			"type": "bool",
+			"name": "Show REC badge",
+			"description": "Shows REC and the time at the top left while you record. The badge is never in the video.",
+			"default": true
+		},
+		"floating-button": {
+			"type": "bool",
+			"name": "Floating button",
+			"description": "A round button on top of the game. Tap it to start or stop, drag it to move it. It is never in the video. When it is off, it only shows in menus while you record, so that you can stop.",
+			"default": {
+				"win": false,
+				"android": true
+			}
+		},
+		"button-while-playing": {
+			"type": "bool",
+			"name": "Button while playing",
+			"description": "Keeps the floating button on the screen while you play a level. A tap on it starts or stops the recording and does not jump. It can only be moved in menus and while the game is paused. It needs the floating button.",
+			"default": true
+		},
+		"sound-title": {
+			"type": "title",
+			"name": "Sound"
+		},
+		"sound-offset": {
+			"type": "int",
+			"name": "Sound offset (ms)",
+			"description": "Only for devices where the sound is always early or late. A positive number moves the sound later, a negative number moves it earlier. 1000 is one second. A change counts from the next recording.",
+			"default": 0,
+			"min": -500,
+			"max": 500,
+			"control": {
+				"arrows": true,
+				"arrow-step": 10,
+				"slider": true,
+				"slider-step": 10,
+				"input": true
+			}
+		}
+	}
+}
